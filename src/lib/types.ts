@@ -56,3 +56,17 @@ export interface AddInput {
 
 export type ItemPatch = Partial<Pick<ListItem, 'qty' | 'unit' | 'note' | 'urgency' | 'due_date' | 'emoji'>>
 export type CatalogPatch = Partial<Pick<CatalogItem, 'name' | 'emoji' | 'category' | 'default_unit'>>
+
+export interface BirthdayOrder {
+  event_uid: string
+  event_date: string
+  title: string | null
+  kids: number | null
+  special_kids: number | null
+  pizzas: number
+  special_pizzas: number
+  added_by: string | null
+  added_at: string
+}
+
+export type { CalendarEvent } from '../../api/birthdays'

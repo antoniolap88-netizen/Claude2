@@ -99,3 +99,15 @@ describe('varie', () => {
     expect(g.map((x) => x.kind)).toEqual(['urgent', 'date', 'normal'])
   })
 })
+
+import { pizzasFor } from '../src/lib/birthday'
+describe('pizze per compleanno', () => {
+  it('1 pizza ogni 2 bambini, speciali a parte', () => {
+    expect(pizzasFor(20, 0)).toEqual({ regular: 10, special: 0 })
+    expect(pizzasFor(21, 0)).toEqual({ regular: 11, special: 0 })
+    expect(pizzasFor(20, 3)).toEqual({ regular: 9, special: 3 })
+    expect(pizzasFor(20, 3, { kidsPerPizza: 2, specialKidsPerPizza: 2 })).toEqual({ regular: 9, special: 2 })
+    expect(pizzasFor(0, 0)).toEqual({ regular: 0, special: 0 })
+    expect(pizzasFor(2, 5)).toEqual({ regular: 0, special: 2 })
+  })
+})

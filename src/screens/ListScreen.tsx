@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { BirthdayBanner, BirthdaySheet } from '../components/BirthdaySheet'
 import { ItemRow } from '../components/ItemRow'
 import { ItemSheet, MessageSheet } from '../components/sheets'
 import { Button, Chip, Empty, SectionTitle } from '../components/ui'
@@ -14,6 +15,7 @@ export function ListScreen({ goAdd }: { goAdd: () => void }) {
   const [cat, setCat] = useState<Category | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [msgOpen, setMsgOpen] = useState(false)
+  const [bday, setBday] = useState<{ uid?: string } | null>(null)
 
   const toBuy = useMemo(() => active.filter((i) => !i.taken), [active])
   const groups = useMemo(() => groupByUrgency(cat ? active.filter((i) => i.category === cat) : active), [active, cat])
@@ -27,7 +29,9 @@ export function ListScreen({ goAdd }: { goAdd: () => void }) {
           const n = active.filter((i) => i.category === c.id).length
           return <Chip key={c.id} on={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>{c.emoji} {c.label.split(' ')[0]} · {n}</Chip>
         })}
+        <Chip on={false} onClick={() => setBday({})}>🎂 Compleanni</Chip>
       </div>
+      <BirthdayBanner onOpen={(uid) => setBday({ uid })} />
 
       {loaded && active.length === 0 && (
         <Empty emoji="🎳" title="Lista vuota">
@@ -53,6 +57,7 @@ export function ListScreen({ goAdd }: { goAdd: () => void }) {
       )}
 
       <ItemSheet item={editing} onClose={() => setEditId(null)} />
+      <BirthdaySheet open={!!bday} initialUid={bday?.uid} onClose={() => setBday(null)} />
       <MessageSheet open={msgOpen} onClose={() => setMsgOpen(false)} items={toBuy} />
     </div>
   )

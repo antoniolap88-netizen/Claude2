@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { BirthdaySheet } from '../components/BirthdaySheet'
 import { AddSheet, CatalogSheet } from '../components/sheets'
 import { Chip, UrgencyPicker } from '../components/ui'
 import { CATEGORIES } from '../lib/constants'
@@ -17,6 +18,7 @@ export function AddScreen() {
   const [detail, setDetail] = useState<{ base: CatalogItem | null; name: string } | null>(null)
   const [editCat, setEditCat] = useState<CatalogItem | null>(null)
   const [popId, setPopId] = useState<string | null>(null)
+  const [bday, setBday] = useState(false)
   const press = useRef<{ t?: number; long: boolean }>({ long: false })
 
   const inList = useMemo(() => new Map(active.map((i) => [normName(i.name), i])), [active])
@@ -78,6 +80,7 @@ export function AddScreen() {
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
           <Chip on={cat === null} onClick={() => setCat(null)}>Tutto</Chip>
           {CATEGORIES.map((c) => <Chip key={c.id} on={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>{c.emoji} {c.label.split(' ')[0]}</Chip>)}
+          <Chip on={false} onClick={() => setBday(true)}>🎂 Compleanno</Chip>
           <Chip on={editMode} onClick={() => setEditMode(!editMode)}>✏️ Modifica</Chip>
         </div>
       </div>
@@ -125,6 +128,7 @@ export function AddScreen() {
         urgency={urg.u}
         due={urg.d}
       />
+      <BirthdaySheet open={bday} onClose={() => setBday(false)} />
       <CatalogSheet item={editCat} onClose={() => setEditCat(null)} />
     </div>
   )

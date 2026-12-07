@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Store } from './store'
 import { UserError } from './store'
-import type { AddInput, CatalogItem, CatalogPatch, ItemPatch, ListItem, Trip } from './types'
+import type { AddInput, BirthdayOrder, CalendarEvent, CatalogItem, CatalogPatch, ItemPatch, ListItem, Trip } from './types'
 
 function check<T>(r: { data: T; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message)
@@ -116,12 +116,30 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       check(await sb.from('catalog_items').delete().eq('id', id))
     },
 
+    async loadCalendar() {
+      const { data } = await sb.auth.getSession()
+      const res = await fetch('/api/birthdays', { headers: { authorization: `Bearer ${data.session?.access_token ?? ''}` } })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new UserError(body.error ?? 'Calendario non disponibile')
+      return body.events as CalendarEvent[]
+    },
+
+    async loadBirthdayOrders() {
+      const since = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
+      return check(await sb.from('birthday_orders').select('*').gte('event_date', since)) as BirthdayOrder[]
+    },
+
+    async saveBirthdayOrder(o) {
+      check(await sb.from('birthday_orders').upsert({ ...o, added_at: new Date().toISOString() }))
+    },
+
     subscribe(onChange, onStatus) {
       const ch = sb
         .channel('spesa')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'list_items' }, onChange)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'catalog_items' }, onChange)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'birthday_orders' }, onChange)
         .subscribe((status) => {
           onStatus?.(status === 'SUBSCRIBED')
           if (status === 'SUBSCRIBED') onChange() // riallinea dopo una riconnessione

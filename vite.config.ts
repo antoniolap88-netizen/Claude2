@@ -3,22 +3,26 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-/** In sviluppo serve /api/unlock con lo stesso codice della Vercel Function. */
+/** In sviluppo serve /api/* con lo stesso codice delle Vercel Functions. */
 function devApi(): Plugin {
   return {
     name: 'dev-api',
     apply: 'serve',
     configureServer(server) {
       Object.assign(process.env, loadEnv(server.config.mode, process.cwd(), ''))
-      server.middlewares.use('/api/unlock', async (req, res) => {
+      server.middlewares.use('/api', async (req, res, next) => {
+        const name = (req.url ?? '').split('?')[0].replace(/^\//, '')
+        if (!['unlock', 'birthdays'].includes(name)) return next()
         const chunks: Buffer[] = []
         for await (const c of req) chunks.push(c as Buffer)
-        const mod = await server.ssrLoadModule('/api/unlock.ts')
-        const r: Response = await mod.POST(
-          new Request('http://localhost/api/unlock', {
+        const mod = await server.ssrLoadModule(`/api/${name}.ts`)
+        const handler = mod[req.method ?? 'GET']
+        if (!handler) { res.statusCode = 405; return res.end() }
+        const r: Response = await handler(
+          new Request(`http://localhost/api${req.url}`, {
             method: req.method,
             headers: req.headers as Record<string, string>,
-            body: Buffer.concat(chunks),
+            body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Buffer.concat(chunks),
           }),
         )
         res.statusCode = r.status

@@ -4,9 +4,9 @@ import { mergeIntoExisting, normName, normalizeUrgency } from './logic'
 import { SEED } from './seed'
 import type { Store } from './store'
 import { UserError } from './store'
-import type { CatalogItem, ListItem, Trip } from './types'
+import type { BirthdayOrder, CatalogItem, ListItem, Trip } from './types'
 
-interface DB { catalog: CatalogItem[]; items: ListItem[]; trips: Trip[] }
+interface DB { catalog: CatalogItem[]; items: ListItem[]; trips: Trip[]; birthdays?: BirthdayOrder[] }
 const KEY = 'spesa-demo-db'
 const UNLOCK_KEY = 'spesa-demo-unlocked'
 
@@ -121,6 +121,15 @@ export function createDemoStore(pin: string): Store {
       }),
 
     deleteCatalog: (id) => mutate((db) => { db.catalog = db.catalog.filter((c) => c.id !== id) }),
+
+    async loadCalendar() {
+      throw new UserError('Il calendario condiviso funziona solo con Supabase configurato. Puoi inserire la festa a mano.')
+    },
+    async loadBirthdayOrders() { return read().birthdays ?? [] },
+    saveBirthdayOrder: (o) =>
+      mutate((db) => {
+        db.birthdays = [...(db.birthdays ?? []).filter((b) => b.event_uid !== o.event_uid), { ...o, added_at: new Date().toISOString() }]
+      }),
 
     subscribe(onChange, onStatus) {
       listeners.add(onChange)

@@ -1,4 +1,4 @@
-import type { AddInput, CatalogItem, CatalogPatch, ItemPatch, ListItem, Trip } from './types'
+import type { AddInput, BirthdayOrder, CalendarEvent, CatalogItem, CatalogPatch, ItemPatch, ListItem, Trip } from './types'
 
 export interface Store {
   mode: 'supabase' | 'demo'
@@ -19,6 +19,11 @@ export interface Store {
 
   updateCatalog(id: string, patch: CatalogPatch): Promise<void>
   deleteCatalog(id: string): Promise<void>
+
+  /** Feste dal calendario condiviso (prossime settimane). */
+  loadCalendar(): Promise<CalendarEvent[]>
+  loadBirthdayOrders(): Promise<BirthdayOrder[]>
+  saveBirthdayOrder(o: Omit<BirthdayOrder, 'added_at'>): Promise<void>
 
   /** Chiamata a ogni modifica fatta da chiunque. Restituisce la funzione di disiscrizione. */
   subscribe(onChange: () => void, onStatus?: (online: boolean) => void): () => void

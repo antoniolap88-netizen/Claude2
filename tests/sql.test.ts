@@ -27,6 +27,7 @@ beforeAll(async () => {
   await db.exec(STUB)
   await db.exec(sql('0001_init.sql'))
   await db.exec(sql('0002_seed.sql'))
+  await db.exec(sql('0003_birthdays.sql'))
   await db.exec('grant select, insert, update, delete on all tables in schema public to authenticated;')
   await db.query('insert into devices (user_id, staff_name) values ($1, $2)', [U1, 'Sara'])
 })
@@ -71,6 +72,13 @@ describe('schema Supabase', () => {
     expect(r.rows[0]).toEqual({ urgency: 'urgent', due_date: null })
     const c = await db.query<{ category: string }>(`select category from catalog_items where name='Zenzero'`)
     expect(c.rows[0].category).toBe('bar')
+  })
+
+  it('feste: visibili solo ai telefoni abilitati', async () => {
+    await as(U1, () => db.query(`insert into birthday_orders (event_uid, event_date, pizzas) values ('x@1', '2026-12-12', 9)`))
+    const a = (await as(U1, () => db.query('select * from birthday_orders'))) as { rows: unknown[] }
+    const b = (await as(U2, () => db.query('select * from birthday_orders'))) as { rows: unknown[] }
+    expect([a.rows.length, b.rows.length]).toEqual([1, 0])
   })
 
   it('chiudi spesa sposta solo le voci prese', async () => {
