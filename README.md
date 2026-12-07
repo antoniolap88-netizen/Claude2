@@ -76,6 +76,14 @@ L'app legge il calendario dal suo **link iCal (.ics)**, senza login:
 - **iCloud:** condividi il calendario come *Calendario pubblico* e copia il link `webcal://…`.
 - **Outlook:** Impostazioni → Calendari condivisi → *Pubblica un calendario* → link ICS.
 
+**Calendario creato da un'altra persona** (non vedi l'"Indirizzo segreto"): usa lo script
+`scripts/calendario-google.gs`, che legge il calendario con il *tuo* account Google:
+1. Vai su [script.google.com](https://script.google.com) → **Nuovo progetto**, cancella il contenuto e incolla lo script.
+2. In alto nello script controlla `CALENDAR_ID` e cambia `KEY` con una parola segreta lunga.
+3. **Esegui il deployment → Nuovo deployment** → tipo **App web** → *Esegui come:* **Me** →
+   *Chi ha accesso:* **Chiunque** → **Esegui il deployment** e autorizza l'accesso al calendario.
+4. Copia l'URL dell'app web e aggiungi in fondo `?key=LA-TUA-PAROLA`: quello è il link da usare.
+
 Metti il link nella variabile `CALENDAR_ICS_URL` su Netlify. Il link resta sul server e le feste
 arrivano solo ai telefoni sbloccati col PIN (le descrizioni contengono dati sulla salute dei bambini).
 
