@@ -88,7 +88,7 @@ Metti il link nella variabile `CALENDAR_ICS_URL` su Netlify. Il link resta sul s
 arrivano solo ai telefoni sbloccati col PIN (le descrizioni contengono dati sulla salute dei bambini).
 
 Per essere letto bene, l'evento deve contenere nel titolo «Comply», «compleanno» o «festa» e nel titolo o nella
-descrizione i numeri, scritti come viene: `Comply Bianca x15 (1 CELIACO)`, `20 bambini`, `bambini: 20`, `18 bimbi`, `25 invitati`,
+descrizione i numeri, scritti come viene: `Comply Mario x15 (1 CELIACO)`, `20 bambini`, `bambini: 20`, `18 bimbi`, `25 invitati`,
 `2 celiaci`, `una celiaca`, `1 intollerante al lattosio`, `senza lattosio: 2`.
 Se un numero manca, l'app lo segnala e si inserisce a mano.
 
