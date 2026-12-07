@@ -80,7 +80,7 @@ function findCount(text: string, word: string, bare: number | null = null): numb
 
 export function readCounts(text: string) {
   const t = text.replace(/\s+/g, ' ')
-  // "x15" (es. "Comply Bianca x15") oppure "15 bambini", "bambini: 15"…
+  // "x15" (es. "Comply Mario x15") oppure "15 bambini", "bambini: 15"…
   const xn = t.match(/(?:^|[\s(])x\s?(\d{1,3})(?![\d\p{L}])/iu)
   const kids = xn ? Number(xn[1]) : findCount(t, String.raw`(?:bambin[ie]|bimb[ie]|ragazz[ie]|invitat[ie]|partecipant[ie]|pax)`)
   const celiac = findCount(t, String.raw`(?:celiac[oaie]|senza glutine|gluten free)`, 1)
