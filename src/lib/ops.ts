@@ -23,6 +23,7 @@ export type Op =
   | { type: 'add'; input: AddInput }
   | { type: 'update'; id: string; patch: ItemPatch }
   | { type: 'delete'; id: string }
+  | { type: 'clear' }
   | { type: 'taken'; id: string; taken: boolean; by: string }
   | { type: 'closeTrip'; by: string }
   | { type: 'catalogUpdate'; id: string; patch: CatalogPatch }
@@ -82,6 +83,9 @@ export function applyOp(s: State, op: Op, now = new Date().toISOString()): { tri
     }
     case 'delete':
       s.items = s.items.filter((i) => i.id !== op.id)
+      return {}
+    case 'clear':
+      s.items = []
       return {}
     case 'taken': {
       const it = s.items.find((i) => i.id === op.id)
@@ -186,6 +190,8 @@ export function validateOp(raw: unknown, me: string): Op {
       return { type: 'taken', id: str(o.id, 60), taken: !!o.taken, by }
     case 'closeTrip':
       return { type: 'closeTrip', by }
+    case 'clear':
+      return { type: 'clear' }
     case 'catalogUpdate': {
       const p = o.patch ?? {}
       const patch: CatalogPatch = {}

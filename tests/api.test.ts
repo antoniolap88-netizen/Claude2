@@ -65,6 +65,14 @@ describe('API', () => {
     expect((await op({ type: 'closeTrip' })).status).toBe(400)
   })
 
+  it('svuota lista', async () => {
+    await op({ type: 'add', input: { name: 'Lime', qty: 2, urgency: 'normal' } })
+    await op({ type: 'add', input: { name: 'Gin', qty: 1, urgency: 'urgent' } })
+    const s = (await op({ type: 'clear' })).data as State
+    expect(s.items).toEqual([])
+    expect(s.catalog.find((c) => c.name === 'Lime')!.use_count).toBe(1)
+  })
+
   it('rifiuta dati non validi', async () => {
     expect((await op({ type: 'add', input: { name: 'x', qty: -3, urgency: 'normal' } })).status).toBe(400)
     expect((await op({ type: 'add', input: { name: 'x', qty: 1, unit: 'tonnellate' } })).status).toBe(400)

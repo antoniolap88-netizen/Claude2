@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { BirthdayBanner, BirthdaySheet } from '../components/BirthdaySheet'
 import { ItemRow } from '../components/ItemRow'
 import { ItemSheet, MessageSheet } from '../components/sheets'
-import { Button, Chip, Empty, SectionTitle } from '../components/ui'
+import { Button, Chip, Empty, SectionTitle, Sheet } from '../components/ui'
 import { CATEGORIES } from '../lib/constants'
 import { useData } from '../lib/data'
 import { groupByUrgency, groupTitle } from '../lib/logic'
@@ -11,7 +11,8 @@ import type { Category, Urgency } from '../lib/types'
 export const GROUP_DOT_CLASS: Record<Urgency, string> = { urgent: 'bg-dot', date: 'bg-amber', normal: 'bg-dim' }
 
 export function ListScreen({ goAdd }: { goAdd: () => void }) {
-  const { active, loaded } = useData()
+  const { active, loaded, clearList, showToast } = useData()
+  const [confirmClear, setConfirmClear] = useState(false)
   const [cat, setCat] = useState<Category | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [msgOpen, setMsgOpen] = useState(false)
@@ -47,6 +48,28 @@ export function ListScreen({ goAdd }: { goAdd: () => void }) {
           {g.items.map((it) => <ItemRow key={it.id} item={it} onClick={() => setEditId(it.id)} />)}
         </section>
       ))}
+
+      {active.length > 0 && (
+        <div className="px-4 pt-8">
+          <button onClick={() => setConfirmClear(true)} className="w-full rounded-2xl border border-dot/40 py-4 text-lg font-semibold text-dot active:bg-dot/10">
+            🧹 Svuota lista
+          </button>
+        </div>
+      )}
+
+      <Sheet open={confirmClear} onClose={() => setConfirmClear(false)} title="Svuotare la lista?">
+        <p className="text-lg">
+          Tutte le <b className="text-dot">{active.length}</b> voci verranno tolte dalla lista, per tutti.
+          Non finiscono nello storico: per registrare una spesa usa <b>Spesa → Chiudi spesa</b>.
+        </p>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <Button kind="ghost" onClick={() => setConfirmClear(false)}>Annulla</Button>
+          <Button kind="danger" className="!bg-dot !text-white" onClick={async () => {
+            setConfirmClear(false)
+            if (await clearList()) showToast('Lista svuotata 🧹')
+          }}>Svuota</Button>
+        </div>
+      </Sheet>
 
       {toBuy.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-xl px-4">

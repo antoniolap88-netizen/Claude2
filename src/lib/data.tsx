@@ -18,6 +18,7 @@ interface Data {
   addItem(i: Omit<AddInput, 'added_by'>): Promise<boolean>
   updateItem(id: string, p: ItemPatch): Promise<void>
   deleteItem(id: string): Promise<void>
+  clearList(): Promise<boolean>
   setTaken(id: string, taken: boolean): Promise<void>
   closeTrip(): Promise<boolean>
   updateCatalog(id: string, p: CatalogPatch): Promise<boolean>
@@ -102,6 +103,7 @@ export function DataProvider({ me, children }: { me: string; children: ReactNode
       },
       updateItem: async (id, p) => { await run({ type: 'update', id, patch: p }, patchItem(id, (x) => ({ ...x, ...p }))) },
       deleteItem: async (id) => { await run({ type: 'delete', id }, (s) => ({ ...s, items: s.items.filter((x) => x.id !== id) })) },
+      clearList: () => run({ type: 'clear' }, (s) => ({ ...s, items: [] })),
       setTaken: async (id, taken) => { await run({ type: 'taken', id, taken, by: me }, patchItem(id, (x) => ({ ...x, taken, taken_by: taken ? me : null }))) },
       closeTrip: () => run({ type: 'closeTrip', by: me }),
       updateCatalog: (id, p) => run({ type: 'catalogUpdate', id, patch: p }),
