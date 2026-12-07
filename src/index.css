@@ -1,0 +1,38 @@
+@import 'tailwindcss';
+@import '@fontsource/bebas-neue/400.css';
+
+@theme {
+  --color-ink: #1c1c1c;      /* sfondo */
+  --color-panel: #2a2a2a;
+  --color-panel2: #363636;
+  --color-line: #444444;
+  --color-fg: #ececec;
+  --color-dim: #a3a3a3;
+  --color-amber: #f0a818;    /* giallo del menù */
+  --color-dot: #e5483b;      /* puntino rosso del menù */
+  --color-ok: #4caf72;
+  --font-display: 'Bebas Neue', 'Oswald', 'Arial Narrow', sans-serif;
+  --font-sans: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+input, textarea, select { font-size: 16px; } /* niente zoom su iOS */
+
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+@keyframes pop { 0% { transform: scale(1) } 40% { transform: scale(.92) } 100% { transform: scale(1) } }
+.pop { animation: pop .18s ease-out; }
+@keyframes up { from { transform: translateY(100%) } to { transform: translateY(0) } }
+.sheet-in { animation: up .2s ease-out; }
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+.fade-in { animation: fade .15s ease-out; }
