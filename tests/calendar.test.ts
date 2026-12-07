@@ -53,6 +53,27 @@ describe('calendario', () => {
     expect(readCounts('12 pax - c’è un celiaco')).toMatchObject({ kids: 12, celiac: 1 })
     expect(readCounts('Lattosio: 3')).toMatchObject({ lactose: 3 })
   })
+  it('formato del calendario del locale: "Comply Nome xN (1 CELIACO)"', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      ...[
+        ['a', '20261211T160000', 'Comply Mario x15 (1 CELIACO)'],
+        ['b', '20261211T183000', 'Comply Luca'],
+        ['c', '20261218T183000', 'Comply Anna x30 (2 celiaci\\, 1 intollerante)'],
+        ['d', '20261211T080000', 'Probabile arrivo piadine'],
+        ['e', '20261219T160000', 'Anto 16-20/sara 20-02'],
+      ].flatMap(([u, d, s]) => ['BEGIN:VEVENT', `UID:${u}`, `DTSTART;TZID=Europe/Rome:${d}`, `SUMMARY:${s.replace(/\\\\/g, '\\')}`, 'END:VEVENT']),
+      'END:VCALENDAR',
+    ].join('\r\n')
+    const ev = toEvents(ics, '2026-12-07', '2026-12-31')
+    const by = (t: string) => ev.find((e) => e.title.startsWith(t))!
+    expect(by('Comply Mario')).toMatchObject({ isBirthday: true, kids: 15, celiac: 1, lactose: null })
+    expect(by('Comply Luca')).toMatchObject({ isBirthday: true, kids: null })
+    expect(by('Comply Anna')).toMatchObject({ isBirthday: true, kids: 30, celiac: 2, lactose: 1 })
+    expect(by('Probabile').isBirthday).toBe(false)
+    expect(by('Anto').isBirthday).toBe(false)
+  })
+
   it('converte UTC in ora di Roma', () => {
     expect(eventStart({ value: '20261231T233000Z', params: {} })).toEqual({ date: '2027-01-01', time: '00:30' })
   })

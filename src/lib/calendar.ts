@@ -80,13 +80,17 @@ function findCount(text: string, word: string, bare: number | null = null): numb
 
 export function readCounts(text: string) {
   const t = text.replace(/\s+/g, ' ')
-  const kids = findCount(t, String.raw`(?:bambin[ie]|bimb[ie]|ragazz[ie]|invitat[ie]|partecipant[ie]|pax)`)
+  // "x15" (es. "Comply Bianca x15") oppure "15 bambini", "bambini: 15"…
+  const xn = t.match(/(?:^|[\s(])x\s?(\d{1,3})(?![\d\p{L}])/iu)
+  const kids = xn ? Number(xn[1]) : findCount(t, String.raw`(?:bambin[ie]|bimb[ie]|ragazz[ie]|invitat[ie]|partecipant[ie]|pax)`)
   const celiac = findCount(t, String.raw`(?:celiac[oaie]|senza glutine|gluten free)`, 1)
-  const lactose = findCount(t, String.raw`(?:intolleran\p{L}*\s+(?:al\s+)?lattosio|senza lattosio|lattosio)`, 1)
+  // "intollerante" da solo conta come intollerante (la pizza speciale è senza glutine e senza lattosio)
+  const lactose = findCount(t, String.raw`(?:intolleran\p{L}*(?:\s+(?:al\s+)?lattosio)?|senza lattosio|lattosio)`, 1)
   return { kids, celiac, lactose }
 }
 
-const BIRTHDAY_RE = /compleann|festa|party|b-?day/i
+// "Comply" è l'abbreviazione usata nel calendario del Bowling Lucca
+const BIRTHDAY_RE = /compleann|\bcomply\b|festa|party|b-?day/i
 
 export function toEvents(ics: string, from: string, to: string): CalendarEvent[] {
   return parseICS(ics)
