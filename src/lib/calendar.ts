@@ -1,11 +1,6 @@
-// Vercel Function: legge il calendario condiviso (link iCal .ics) e restituisce
-// le feste di compleanno dei prossimi giorni, con bambini / celiaci / intolleranti
-// ricavati dal testo dell'evento.
-//
-// Il link del calendario resta sul server (CALENDAR_ICS_URL) e la risposta arriva
-// solo ai telefoni abilitati col PIN: le descrizioni contengono dati sulla salute.
-// Tutto in un file: le Vercel Functions ESM non risolvono bene gli import relativi .ts.
-import { createClient } from '@supabase/supabase-js'
+// Lettura del calendario condiviso (iCal .ics): feste di compleanno con
+// bambini / celiaci / intolleranti ricavati dal testo dell'evento.
+// Usato dal server (netlify/functions/api.ts).
 
 export interface CalendarEvent {
   uid: string
@@ -112,45 +107,11 @@ export function toEvents(ics: string, from: string, to: string): CalendarEvent[]
     .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')))
 }
 
-function romeToday(): string {
+export function romeToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date())
 }
-function plusDays(iso: string, n: number): string {
+export function plusDays(iso: string, n: number): string {
   const d = new Date(iso + 'T12:00:00Z')
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
-}
-
-// ───────────────────────── Handler ─────────────────────────
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
-
-export async function GET(request: Request): Promise<Response> {
-  const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-  const ics = process.env.CALENDAR_ICS_URL
-  if (!url || !serviceKey) return json(500, { error: 'Server non configurato' })
-  if (!ics) return json(501, { error: 'Calendario non collegato (manca CALENDAR_ICS_URL)' })
-
-  // solo telefoni abilitati col PIN
-  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
-  if (!token) return json(401, { error: 'Sessione mancante' })
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
-  const { data, error } = await admin.auth.getUser(token)
-  if (error || !data.user) return json(401, { error: 'Sessione non valida' })
-  const dev = await admin.from('devices').select('user_id').eq('user_id', data.user.id).maybeSingle()
-  if (!dev.data) return json(403, { error: 'Telefono non abilitato' })
-
-  const days = Math.min(Number(process.env.CALENDAR_DAYS) || 45, 180)
-  let text: string
-  try {
-    const r = await fetch(ics.replace(/^webcal:/i, 'https:'), { headers: { accept: 'text/calendar' } })
-    if (!r.ok) return json(502, { error: `Calendario non raggiungibile (${r.status})` })
-    text = await r.text()
-  } catch {
-    return json(502, { error: 'Calendario non raggiungibile' })
-  }
-  const today = romeToday()
-  return json(200, { events: toEvents(text, today, plusDays(today, days)) })
 }

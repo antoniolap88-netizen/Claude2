@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from './components/ui'
 import { STAFF } from './lib/constants'
 import { DataProvider, useData } from './lib/data'
-import { UserError } from './lib/store'
-import { store } from './lib/storeInstance'
+import { UserError, store } from './lib/store'
 import { AddScreen } from './screens/AddScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { ListScreen } from './screens/ListScreen'
@@ -22,17 +21,21 @@ const NAME_KEY = 'spesa-nome'
 
 export default function App() {
   const [me, setMeState] = useState<string | null>(() => localStorage.getItem(NAME_KEY))
-  const [unlocked, setUnlocked] = useState<boolean | null>(null)
+  const [unlocked, setUnlocked] = useState(store.hasToken)
   const setMe = (n: string) => { localStorage.setItem(NAME_KEY, n); setMeState(n) }
 
-  useEffect(() => { store.isUnlocked().then(setUnlocked).catch(() => setUnlocked(false)) }, [])
+  // il server ha rifiutato il token (es. PIN cambiato): si torna alla richiesta del PIN
+  useEffect(() => {
+    const h = () => setUnlocked(false)
+    window.addEventListener('spesa-locked', h)
+    return () => window.removeEventListener('spesa-locked', h)
+  }, [])
 
   if (!me) return <NamePicker onPick={setMe} />
-  if (unlocked === null) return <Splash />
   if (!unlocked) return <PinScreen me={me} onOk={() => setUnlocked(true)} onChangeName={() => setMeState(null)} />
   return (
     <DataProvider me={me}>
-      <Main me={me} setMe={setMe} onLock={() => setUnlocked(false)} />
+      <Main me={me} setMe={setMe} onLock={() => { store.lock(); setUnlocked(false) }} />
     </DataProvider>
   )
 }
@@ -50,7 +53,6 @@ function Main({ me, setMe, onLock }: { me: string; setMe: (n: string) => void; o
         <div className="flex h-14 items-center gap-3 px-4">
           <h1 className="flex-1 truncate font-display text-[32px] leading-none tracking-wide">{current.title}</h1>
           {!online && <span className="rounded-full bg-dot/20 px-2 py-1 text-xs text-dot">offline</span>}
-          {store.mode === 'demo' && <span className="rounded-full bg-panel2 px-2 py-1 text-xs text-dim">demo</span>}
           <button onClick={() => setTab('impostazioni')} className="rounded-full bg-panel2 px-3 py-1.5 text-sm font-semibold">👤 {me}</button>
         </div>
       </header>
@@ -109,10 +111,6 @@ function Brand() {
   )
 }
 
-function Splash() {
-  return <div className="flex h-full items-center justify-center"><Brand /></div>
-}
-
 function NamePicker({ onPick }: { onPick: (n: string) => void }) {
   return (
     <div className="pt-safe pb-safe mx-auto flex min-h-full max-w-xl flex-col justify-center px-5 py-10">
@@ -135,7 +133,7 @@ function PinScreen({ me, onOk, onChangeName }: { me: string; onOk: () => void; o
     if (!p || busy) return
     setBusy(true); setErr(null)
     try {
-      await store.unlock(p, me)
+      await store.unlock(p)
       onOk()
     } catch (e) {
       setErr(e instanceof UserError ? e.message : 'Errore di connessione')
@@ -162,7 +160,6 @@ function PinScreen({ me, onOk, onChangeName }: { me: string; onOk: () => void; o
         <button onClick={() => submit()} disabled={!pin || busy} className="h-16 rounded-2xl bg-amber text-2xl font-bold text-ink disabled:opacity-40" aria-label="Entra">→</button>
       </div>
       <Button kind="ghost" className="mt-8 !min-h-12 !text-base" onClick={onChangeName}>Non sei {me}? Cambia nome</Button>
-      {store.mode === 'demo' && <p className="mt-4 text-center text-sm text-dim">Modalità demo · PIN predefinito 1234</p>}
     </div>
   )
 }

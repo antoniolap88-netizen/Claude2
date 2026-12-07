@@ -69,4 +69,4 @@ export interface BirthdayOrder {
   added_at: string
 }
 
-export type { CalendarEvent } from '../../api/birthdays'
+export type { CalendarEvent } from './calendar'

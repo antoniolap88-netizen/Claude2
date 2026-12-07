@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { mergeIntoExisting, normName, normalizeUrgency } from './logic'
-import { store } from './storeInstance'
-import { UserError } from './store'
-import type { AddInput, CatalogItem, CatalogPatch, ItemPatch, ListItem } from './types'
+import type { Op, State } from './ops'
+import { UserError, store } from './store'
+import type { AddInput, BirthdayOrder, CatalogItem, CatalogPatch, ItemPatch, ListItem } from './types'
 
 interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
 
@@ -10,17 +10,19 @@ interface Data {
   me: string
   catalog: CatalogItem[]
   active: ListItem[]
+  birthdays: BirthdayOrder[]
   loaded: boolean
   online: boolean
-  /** cambia a ogni modifica remota: lo storico lo usa per ricaricarsi */
+  /** numero di versione dei dati: lo storico lo usa per ricaricarsi */
   version: number
-  addItem(i: Omit<AddInput, 'added_by'>): Promise<void>
+  addItem(i: Omit<AddInput, 'added_by'>): Promise<boolean>
   updateItem(id: string, p: ItemPatch): Promise<void>
   deleteItem(id: string): Promise<void>
   setTaken(id: string, taken: boolean): Promise<void>
   closeTrip(): Promise<boolean>
   updateCatalog(id: string, p: CatalogPatch): Promise<boolean>
   deleteCatalog(id: string): Promise<void>
+  saveBirthday(o: Omit<BirthdayOrder, 'added_at' | 'added_by'>): Promise<boolean>
   toast: Toast | null
   showToast(text: string, action?: Toast['action']): void
 }
@@ -29,15 +31,11 @@ const Ctx = createContext<Data | null>(null)
 export const useData = () => useContext(Ctx)!
 
 export function DataProvider({ me, children }: { me: string; children: ReactNode }) {
-  const [catalog, setCatalog] = useState<CatalogItem[]>([])
-  const [active, setActive] = useState<ListItem[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const [state, setState] = useState<State | null>(null)
   const [online, setOnline] = useState(true)
-  const [version, setVersion] = useState(0)
   const [toast, setToast] = useState<Toast | null>(null)
-  const timer = useRef<number | undefined>(undefined)
   const toastTimer = useRef<number | undefined>(undefined)
-  /** operazioni in corso: finché ce ne sono, non sovrascriviamo lo stato ottimistico */
+  /** operazioni in corso: finché ce ne sono, i controlli periodici non sovrascrivono le modifiche appena fatte */
   const pending = useRef(0)
 
   const showToast = useCallback((text: string, action?: Toast['action']) => {
@@ -46,89 +44,71 @@ export function DataProvider({ me, children }: { me: string; children: ReactNode
     toastTimer.current = window.setTimeout(() => setToast(null), action ? 4000 : 2500)
   }, [])
 
-  const reload = useCallback(async () => {
-    try {
-      const [c, a] = await Promise.all([store.loadCatalog(), store.loadActive()])
-      setCatalog(c)
-      setActive(a)
-      setLoaded(true)
-      setVersion((v) => v + 1)
-    } catch (e) {
-      console.error(e)
-      setOnline(false)
-    }
+  /** Accetta solo stati più recenti di quello che abbiamo. */
+  const accept = useCallback((s: State, force = false) => {
+    setState((cur) => (force || !cur || s.rev >= cur.rev ? s : cur))
   }, [])
 
-  const scheduleReload = useCallback(() => {
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => (pending.current > 0 ? scheduleReloadRef.current() : reload()), 150)
-  }, [reload])
-  const scheduleReloadRef = useRef(scheduleReload)
-  scheduleReloadRef.current = scheduleReload
+  useEffect(() => store.subscribe((s) => pending.current === 0 && accept(s), setOnline), [accept])
 
-  useEffect(() => {
-    reload()
-    return store.subscribe(scheduleReload, setOnline)
-  }, [reload, scheduleReload])
-
-  /** Esegue un'operazione; in caso di errore mostra il messaggio e riallinea. */
+  /** Modifica ottimistica locale + invio al server. */
   const run = useCallback(
-    async (fn: () => Promise<void>): Promise<boolean> => {
+    async (op: Op, optimistic?: (s: State) => State): Promise<boolean> => {
+      if (optimistic) setState((cur) => (cur ? optimistic(cur) : cur))
       pending.current++
       try {
-        await fn()
+        const s = await store.apply(op)
+        pending.current--
+        accept(s)
         return true
       } catch (e) {
-        showToast(e instanceof UserError ? e.message : 'Errore di connessione, riprova')
-        if (!(e instanceof UserError)) console.error(e)
-        return false
-      } finally {
         pending.current--
-        scheduleReload()
+        showToast(e instanceof UserError ? e.message : 'Connessione assente: modifica non salvata')
+        store.loadState().then((s) => accept(s, true)).catch(() => {})
+        return false
       }
     },
-    [scheduleReload, showToast],
+    [accept, showToast],
   )
 
-  const value = useMemo<Data>(
-    () => ({
-      me, catalog, active, loaded, online, version, toast, showToast,
+  const value = useMemo<Data>(() => {
+    const items = state?.items ?? []
+    const patchItem = (id: string, f: (i: ListItem) => ListItem) => (s: State) => ({ ...s, items: s.items.map((x) => (x.id === id ? f(x) : x)) })
+    return {
+      me, toast, showToast, online,
+      catalog: state?.catalog ?? [],
+      active: items,
+      birthdays: state?.birthdays ?? [],
+      loaded: !!state,
+      version: state?.rev ?? 0,
 
-      addItem: async (i) => {
+      addItem: (i) => {
         const input: AddInput = { ...i, added_by: me }
         const now = new Date().toISOString()
-        // aggiornamento ottimistico: il tocco si vede subito
-        setActive((list) => {
-          const idx = list.findIndex((x) => normName(x.name) === normName(i.name))
-          if (idx >= 0) return list.map((x, k) => (k === idx ? mergeIntoExisting(x, input, now) : x))
-          const cat = catalog.find((c) => normName(c.name) === normName(i.name))
-          return [...list, {
-            id: `tmp-${now}`, catalog_id: cat?.id ?? null, name: cat?.name ?? i.name.trim(), emoji: cat?.emoji ?? i.emoji ?? '🛒',
-            category: cat?.category ?? i.category ?? 'cucina', qty: i.qty, unit: i.unit ?? cat?.default_unit ?? 'pz',
-            note: i.note?.trim() || null, ...normalizeUrgency(i), added_by: [me], status: 'active', taken: false,
-            taken_by: null, taken_at: null, trip_id: null, created_at: now, updated_at: now,
-          }]
+        return run({ type: 'add', input }, (s) => {
+          const idx = s.items.findIndex((x) => normName(x.name) === normName(i.name))
+          if (idx >= 0) return { ...s, items: s.items.map((x, k) => (k === idx ? mergeIntoExisting(x, input, now) : x)) }
+          const cat = s.catalog.find((c) => normName(c.name) === normName(i.name))
+          return {
+            ...s,
+            items: [...s.items, {
+              id: `tmp-${now}`, catalog_id: cat?.id ?? null, name: cat?.name ?? i.name.trim(), emoji: cat?.emoji ?? i.emoji ?? '🛒',
+              category: cat?.category ?? i.category ?? 'cucina', qty: i.qty, unit: i.unit ?? cat?.default_unit ?? 'pz',
+              note: i.note?.trim() || null, ...normalizeUrgency(i), added_by: [me], status: 'active', taken: false,
+              taken_by: null, taken_at: null, trip_id: null, created_at: now, updated_at: now,
+            }],
+          }
         })
-        await run(() => store.addItem(input))
       },
-      updateItem: async (id, p) => {
-        setActive((l) => l.map((x) => (x.id === id ? { ...x, ...p } : x)))
-        await run(() => store.updateItem(id, p))
-      },
-      deleteItem: async (id) => {
-        setActive((l) => l.filter((x) => x.id !== id))
-        await run(() => store.deleteItem(id))
-      },
-      setTaken: async (id, taken) => {
-        setActive((l) => l.map((x) => (x.id === id ? { ...x, taken, taken_by: taken ? me : null } : x)))
-        await run(() => store.setTaken(id, taken, me))
-      },
-      closeTrip: () => run(() => store.closeTrip(me)),
-      updateCatalog: (id, p) => run(() => store.updateCatalog(id, p)),
-      deleteCatalog: async (id) => { await run(() => store.deleteCatalog(id)) },
-    }),
-    [me, catalog, active, loaded, online, version, toast, showToast, run],
-  )
+      updateItem: async (id, p) => { await run({ type: 'update', id, patch: p }, patchItem(id, (x) => ({ ...x, ...p }))) },
+      deleteItem: async (id) => { await run({ type: 'delete', id }, (s) => ({ ...s, items: s.items.filter((x) => x.id !== id) })) },
+      setTaken: async (id, taken) => { await run({ type: 'taken', id, taken, by: me }, patchItem(id, (x) => ({ ...x, taken, taken_by: taken ? me : null }))) },
+      closeTrip: () => run({ type: 'closeTrip', by: me }),
+      updateCatalog: (id, p) => run({ type: 'catalogUpdate', id, patch: p }),
+      deleteCatalog: async (id) => { await run({ type: 'catalogDelete', id }) },
+      saveBirthday: (o) => run({ type: 'birthday', order: { ...o, added_by: me } }),
+    }
+  }, [me, state, toast, showToast, online, run])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

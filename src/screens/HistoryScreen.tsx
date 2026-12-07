@@ -4,12 +4,13 @@ import { shortName } from '../lib/constants'
 import { useData } from '../lib/data'
 import { whenLabel } from '../lib/dates'
 import { compareItems, normName, qtyLabel } from '../lib/logic'
-import { store } from '../lib/storeInstance'
-import type { ListItem, Trip } from '../lib/types'
+import { store } from '../lib/store'
+import type { History } from '../lib/ops'
+import type { ListItem } from '../lib/types'
 
 export function HistoryScreen() {
   const { catalog, version } = useData()
-  const [data, setData] = useState<{ trips: Trip[]; items: ListItem[] } | null>(null)
+  const [data, setData] = useState<History | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [tab, setTab] = useState<'spese' | 'stats'>('spese')
 
@@ -56,7 +57,7 @@ export function HistoryScreen() {
                     <span className="text-2xl">🛒</span>
                     <span className="flex-1">
                       <span className="block text-lg font-semibold capitalize">{whenLabel(t.closed_at)}</span>
-                      <span className="text-sm text-dim">{t.item_count} articoli{t.closed_by ? ` · ${shortName(t.closed_by)}` : ''}</span>
+                      <span className="text-sm text-dim">{t.item_count} {t.item_count === 1 ? "articolo" : "articoli"}{t.closed_by ? ` · ${shortName(t.closed_by)}` : ''}</span>
                     </span>
                     <span className="text-dim">{isOpen ? '▲' : '▼'}</span>
                   </button>

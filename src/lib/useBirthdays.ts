@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useData } from './data'
-import { UserError } from './store'
-import { store } from './storeInstance'
-import type { BirthdayOrder, CalendarEvent } from './types'
+import { UserError, store } from './store'
+import type { CalendarEvent } from './types'
 
 // il calendario si rilegge al massimo ogni 5 minuti
 let cache: { at: number; events: CalendarEvent[] | null; error: string | null } | null = null
@@ -22,11 +21,10 @@ async function fetchCalendar(force: boolean) {
 }
 
 export function useBirthdays() {
-  const { version } = useData()
+  const { birthdays: orders } = useData()
   const [events, setEvents] = useState<CalendarEvent[] | null>(cache?.events ?? null)
   const [error, setError] = useState<string | null>(cache?.error ?? null)
   const [loading, setLoading] = useState(!cache)
-  const [orders, setOrders] = useState<BirthdayOrder[]>([])
 
   const reload = useCallback(async (force = false) => {
     setLoading(true)
@@ -37,7 +35,6 @@ export function useBirthdays() {
   }, [])
 
   useEffect(() => { reload() }, [reload])
-  useEffect(() => { store.loadBirthdayOrders().then(setOrders).catch(console.error) }, [version])
 
   return { events, error, loading, orders, reload }
 }

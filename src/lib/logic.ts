@@ -56,7 +56,7 @@ export function qtyLabel(qty: number | null, unit: Unit): string {
 /**
  * Applica una nuova richiesta a una voce già in lista:
  * somma le quantità, unisce le note, alza l'urgenza, aggiunge chi l'ha chiesta.
- * Stessa logica della funzione SQL `add_item` (supabase/migrations).
+ * Usata dal server (src/lib/ops.ts) e, per la risposta immediata, dal telefono.
  */
 export function mergeIntoExisting(item: ListItem, input: AddInput, nowIso: string): ListItem {
   let qty = item.qty

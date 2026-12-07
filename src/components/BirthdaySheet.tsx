@@ -3,7 +3,6 @@ import { PIZZA, PIZZA_SPECIAL, loadRules, pizzasFor, saveRules, type PizzaRules 
 import { shortName } from '../lib/constants'
 import { useData } from '../lib/data'
 import { addDays, dayDiff, parseISODate, shortDate, toISODate, whenLabel } from '../lib/dates'
-import { store } from '../lib/storeInstance'
 import { useBirthdays } from '../lib/useBirthdays'
 import type { BirthdayOrder, CalendarEvent, Urgency } from '../lib/types'
 import { Button, Sheet, Stepper, UrgencyPicker } from './ui'
@@ -113,7 +112,7 @@ export function BirthdaySheet({ open, onClose, initialUid }: { open: boolean; on
 }
 
 function Calculator({ party, order, onBack, onDone }: { party: Party; order?: BirthdayOrder; onBack: () => void; onDone: () => void }) {
-  const { addItem, showToast, me } = useData()
+  const { addItem, showToast, saveBirthday } = useData()
   const [title, setTitle] = useState(party.title)
   const [date, setDate] = useState(party.date)
   const [kids, setKids] = useState<number | null>(party.kids)
@@ -145,11 +144,11 @@ function Calculator({ party, order, onBack, onDone }: { party: Party; order?: Bi
   const submit = async () => {
     const note = `compleanno ${shortDate(parseISODate(date))}`
     const base = { unit: 'pz' as const, note, urgency: urg.u, due_date: urg.u === 'date' ? urg.d : null }
-    if (regular > 0) await addItem({ name: PIZZA, qty: regular, ...base })
-    if (sg > 0) await addItem({ name: PIZZA_SPECIAL, qty: sg, ...base })
-    await store.saveBirthdayOrder({
+    if (regular > 0 && !(await addItem({ name: PIZZA, qty: regular, ...base }))) return
+    if (sg > 0 && !(await addItem({ name: PIZZA_SPECIAL, qty: sg, ...base }))) return
+    await saveBirthday({
       event_uid: party.uid, event_date: date, title: title.trim() || null, kids, special_kids: special,
-      pizzas: regular + (order?.pizzas ?? 0), special_pizzas: sg + (order?.special_pizzas ?? 0), added_by: me,
+      pizzas: regular + (order?.pizzas ?? 0), special_pizzas: sg + (order?.special_pizzas ?? 0),
     })
     showToast(`🍕 ${regular + sg} pizze in lista`)
     onDone()

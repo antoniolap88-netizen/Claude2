@@ -15,5 +15,5 @@
     "isolatedModules": true,
     "types": ["node"]
   },
-  "include": ["src", "api", "tests", "scripts", "vite.config.ts"]
+  "include": ["src", "server", "netlify", "tests", "scripts", "vite.config.ts"]
 }

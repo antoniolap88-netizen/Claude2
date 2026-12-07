@@ -4,7 +4,8 @@ PWA per la lista della spesa condivisa dello staff del Bowling Lucca.
 Tutti aggiungono da telefono a fine turno, la lista è unica e aggiornata in tempo reale,
 e chi fa la spesa genera un messaggio WhatsApp già ordinato per urgenza.
 
-**Stack:** React + Vite + TypeScript · Tailwind · Supabase (Postgres + Realtime) · PWA · Vercel
+**Stack:** React + Vite + TypeScript · Tailwind · PWA · **Netlify** (sito + funzione `/api` + dati in Netlify Blobs).
+Un solo servizio: nessun database esterno, nessuna chiave da gestire.
 
 ## Cosa fa
 
@@ -20,8 +21,11 @@ e chi fa la spesa genera un messaggio WhatsApp già ordinato per urgenza.
 **Niente doppioni:** se un articolo è già in lista, la nuova richiesta somma la quantità
 (se l'unità è diversa la aggiunge in nota, es. «+ 1 cartone»), unisce le note senza ripetizioni,
 alza l'urgenza alla più alta (urgente > data più vicina > non urgente) e aggiunge il nome di chi l'ha chiesta.
-Su Supabase questo avviene in un'unica funzione SQL (`add_item`) quindi è corretto anche se due persone
-aggiungono la stessa cosa nello stesso momento.
+Tutte le modifiche passano dal server con scritture condizionate: se due persone aggiungono
+la stessa cosa nello stesso momento, nessuna richiesta va persa.
+
+**Aggiornamento in tempo reale:** mentre l'app è aperta ogni telefono controlla le novità ogni 4 secondi
+(e subito quando si riapre l'app). Quando non cambia niente il controllo costa pochissimo.
 
 ### Messaggio WhatsApp
 
@@ -72,7 +76,7 @@ L'app legge il calendario dal suo **link iCal (.ics)**, senza login:
 - **iCloud:** condividi il calendario come *Calendario pubblico* e copia il link `webcal://…`.
 - **Outlook:** Impostazioni → Calendari condivisi → *Pubblica un calendario* → link ICS.
 
-Metti il link nella variabile `CALENDAR_ICS_URL` su Vercel. Il link resta sul server e le feste
+Metti il link nella variabile `CALENDAR_ICS_URL` su Netlify. Il link resta sul server e le feste
 arrivano solo ai telefoni sbloccati col PIN (le descrizioni contengono dati sulla salute dei bambini).
 
 Per essere letto bene, l'evento deve contenere nel titolo «compleanno» o «festa» e nel titolo o nella
@@ -82,63 +86,53 @@ Se un numero manca, l'app lo segnala e si inserisce a mano.
 
 ## Accesso: nome + PIN
 
-- Al primo avvio si sceglie il proprio nome (salvato in `localStorage`, si cambia da *Altro*).
-- Poi si inserisce il **PIN del locale**. Il PIN sta **solo** nella variabile d'ambiente `APP_PIN` del server,
-  non nel codice del sito: il telefono fa un login anonimo su Supabase, la funzione `/api/unlock`
-  controlla il PIN e registra il telefono nella tabella `devices`. Le regole RLS del database
-  aprono i dati solo ai telefoni registrati. Una volta inserito, il PIN non viene più chiesto su quel telefono.
-- **Cambiare il PIN:** cambia `APP_PIN` su Vercel e fai *Redeploy*. I telefoni già abilitati restano abilitati;
-  per buttarli fuori tutti: `delete from devices;` nello SQL Editor di Supabase.
-- Usa un PIN di almeno 6 cifre: la funzione rallenta i tentativi sbagliati ma non li blocca.
+- Al primo avvio si sceglie il proprio nome (salvato sul telefono, si cambia da *Altro*).
+- Poi si inserisce il **PIN del locale**, che sta **solo** nella variabile `APP_PIN` del server, non nel codice del sito.
+  Il server rilascia al telefono un "pass" firmato e da quel momento il PIN non viene più chiesto.
+  Senza pass il server non mostra né accetta niente.
+- **Cambiare il PIN:** cambia `APP_PIN` su Netlify e rifai il deploy. **Tutti** i telefoni dovranno reinserirlo
+  (utile anche se qualcuno lascia lo staff).
+- Usa un PIN di almeno 6 cifre: i tentativi sbagliati vengono rallentati ma non bloccati.
 
-## Setup
+## Messa online (Netlify)
 
-### 1. Supabase
-1. Crea un progetto su [supabase.com](https://supabase.com) (piano gratuito va benissimo, regione EU).
-2. **SQL Editor** → incolla ed esegui, in ordine:
-   - `supabase/migrations/0001_init.sql` (tabelle, regole di accesso, funzioni, realtime)
-   - `supabase/migrations/0002_seed.sql` (catalogo iniziale, 90 articoli)
-   - `supabase/migrations/0003_birthdays.sql` (feste già messe in lista)
-3. **Authentication → Sign In / Providers** → attiva **Allow anonymous sign-ins**.
-4. **Project Settings → API**: copia *Project URL*, chiave *anon/publishable* e chiave *service_role/secret*.
-
-### 2. Vercel
-1. Importa il repository su [vercel.com](https://vercel.com) (framework: Vite, rilevato da `vercel.json`).
-2. **Settings → Environment Variables**:
+1. Crea un account gratuito su [netlify.com](https://netlify.com) (anche con il login GitHub).
+2. **Add new site → Import an existing project → GitHub** → scegli il repository `Claude2`
+   (e il branch con l'app, se non è ancora su `main`). Le impostazioni di build sono già in `netlify.toml`.
+3. **Site configuration → Environment variables**:
 
    | Nome | Valore |
    |---|---|
-   | `VITE_SUPABASE_URL` | Project URL |
-   | `VITE_SUPABASE_ANON_KEY` | chiave anon/publishable |
-   | `SUPABASE_URL` | Project URL |
-   | `SUPABASE_SERVICE_ROLE_KEY` | chiave service_role (segreta, **mai** con prefisso `VITE_`) |
-   | `APP_PIN` | il PIN del locale |
+   | `APP_PIN` | il PIN del locale (obbligatorio) |
    | `CALENDAR_ICS_URL` | link iCal del calendario delle feste (facoltativo) |
-3. Deploy. Apri il link dal telefono → menu → «Aggiungi a schermata Home».
+4. **Deploys → Trigger deploy**. Apri il link dal telefono → menu → «Aggiungi a schermata Home».
+
+I dati (lista, catalogo, storico) stanno in **Netlify Blobs**, incluso in Netlify e attivo da solo:
+non c'è niente da creare. Al primo avvio il catalogo viene riempito con i 90 articoli iniziali.
 
 ### Sviluppo in locale
 ```bash
 npm install
-cp .env.example .env.local   # compila i valori (o lascia vuoto per la modalità demo)
-npm run dev                  # anche /api/unlock funziona in locale
-npm test                     # logica + schema SQL (su Postgres in WASM)
+npm run dev      # app + API; PIN 1234, dati in .data/dev-db.json
+npm test         # logica, API (anche aggiunte contemporanee), lettura del calendario
 npm run build
 ```
-**Modalità demo:** senza variabili Supabase l'app parte comunque, con i dati salvati solo
-sul dispositivo (PIN `1234`, cambiabile con `VITE_DEMO_PIN`). Utile per provarla al volo.
+Per provare in locale con il calendario: crea `.env.local` con `CALENDAR_ICS_URL=…` (vedi `.env.example`).
 
 ## Struttura
 ```
-api/unlock.ts                 verifica PIN (Vercel Function)
-api/birthdays.ts              legge il calendario .ics e ricava i numeri delle feste
-supabase/migrations/          schema, RLS, funzioni add_item / close_trip, catalogo iniziale
+netlify/functions/api.ts      funzione Netlify: tutte le chiamate /api/*
+server/api.ts                 PIN, lettura/scrittura dati, calendario
+server/kv.ts                  archivio (Netlify Blobs; in sviluppo memoria/file) con scritture atomiche
+src/lib/ops.ts                operazioni sui dati (aggiungi, fondi, spunta, chiudi spesa…) + validazione
 src/lib/logic.ts              fusione doppioni, raggruppamento, messaggio WhatsApp
-src/lib/seed.ts               catalogo iniziale (da cui si genera 0002_seed.sql)
-src/lib/supabaseStore.ts      dati su Supabase + realtime
-src/lib/demoStore.ts          dati in locale (modalità demo)
+src/lib/calendar.ts           lettura del calendario .ics e dei numeri delle feste
+src/lib/birthday.ts           calcolo delle pizze
+src/lib/seed.ts               catalogo iniziale
+src/lib/store.ts              collegamento al server + aggiornamento periodico
 src/screens/                  Lista, Aggiungi, Spesa, Storico, Impostazioni
-tests/                        test della logica e dello schema SQL
+tests/                        test
 ```
 
-Per modificare il catalogo iniziale: modifica `src/lib/seed.ts` e rigenera l'SQL con
-`node scripts/gen-seed-sql.ts`. Gli articoli si possono comunque aggiungere/modificare direttamente dall'app.
+Il catalogo iniziale è in `src/lib/seed.ts` e viene usato solo al primo avvio;
+dopo, gli articoli si aggiungono e si modificano direttamente dall'app.

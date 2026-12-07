@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, SectionTitle } from '../components/ui'
 import { STAFF } from '../lib/constants'
-import { store } from '../lib/storeInstance'
 
 interface BIPEvent extends Event { prompt(): Promise<void> }
 
@@ -41,16 +40,8 @@ export function SettingsScreen({ me, setMe, onLock }: { me: string; setMe: (n: s
 
       <SectionTitle dot="bg-dim">Dispositivo</SectionTitle>
       <div className="space-y-3 px-4">
-        {store.mode === 'demo' && (
-          <p className="rounded-2xl bg-dot/10 p-4 text-dot">
-            Modalità demo: i dati restano solo su questo telefono. Configura Supabase per condividere la lista (vedi README).
-          </p>
-        )}
         <Button kind="ghost" className="w-full" onClick={() => location.reload()}>🔄 Ricarica</Button>
-        <Button kind="danger" className="w-full" onClick={async () => { await store.lock(); onLock() }}>🔒 Blocca questo telefono</Button>
-        {store.mode === 'demo' && (
-          <Button kind="danger" className="w-full" onClick={() => { localStorage.removeItem('spesa-demo-db'); location.reload() }}>Azzera dati demo</Button>
-        )}
+        <Button kind="danger" className="w-full" onClick={onLock}>🔒 Blocca questo telefono</Button>
       </div>
       <p className="mt-8 text-center text-sm text-dim">Spesa Bowling Lucca · v1.0</p>
     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventStart, readCounts, toEvents } from '../api/birthdays'
+import { eventStart, readCounts, toEvents } from '../src/lib/calendar'
 
 const ICS = [
   'BEGIN:VCALENDAR',
